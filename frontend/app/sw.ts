@@ -1,6 +1,6 @@
 import { defaultCache } from '@serwist/next/worker'
 import type { PrecacheEntry, SerwistGlobalConfig } from 'serwist'
-import { NetworkFirst } from 'workbox-strategies'
+import { NetworkFirst, NetworkOnly } from 'workbox-strategies'
 import { Serwist } from 'serwist'
 
 declare global {
@@ -18,6 +18,11 @@ const serwist = new Serwist({
   navigationPreload: true,
 
   runtimeCaching: [
+    {
+      matcher: ({ url }) => /^\/[^/]+\/auth\//.test(url.pathname),
+      handler: new NetworkOnly(),
+    },
+
     ...defaultCache,
 
     {
