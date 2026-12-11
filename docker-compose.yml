@@ -9,6 +9,10 @@ services:
       PORT: "8080"
     expose:
       - "8080"
+    networks:
+      web:
+        aliases:
+          - littlecloset-backend
 
   frontend:
     build:
@@ -19,32 +23,11 @@ services:
     restart: unless-stopped
     expose:
       - "80"
-
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - /var/www/homepage:/var/www/homepage:ro
-      - caddy_data:/data
-      - caddy_config:/config
-
     networks:
-      - web
-      - default
-      
-    depends_on:
-      - frontend
-      - backend
+      web:
+        aliases:
+          - littlecloset-frontend
 
-volumes:
-  caddy_data:
-  caddy_config:
 networks:
   web:
     external: true
-
-  default:
