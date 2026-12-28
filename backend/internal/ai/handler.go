@@ -35,14 +35,6 @@ type analyzeImageRequest struct {
 }
 
 func (h *Handler) GenerateOutfit(c *gin.Context) {
-	h.generateOutfitForUser(c, auth.CurrentClosetOwnerID(c))
-}
-
-func (h *Handler) GenerateOutfitForUser(c *gin.Context, userID string) {
-	h.generateOutfitForUser(c, userID)
-}
-
-func (h *Handler) generateOutfitForUser(c *gin.Context, userID string) {
 	var req generateOutfitRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -52,6 +44,31 @@ func (h *Handler) generateOutfitForUser(c *gin.Context, userID string) {
 		return
 	}
 
+	h.generateOutfitForUser(c, auth.CurrentClosetOwnerID(c), req)
+}
+
+// GenerateOutfitAtLocation uses the given location and only reads the language
+// from the request, so clients can't vary the cache key with coordinates.
+func (h *Handler) GenerateOutfitAtLocation(c *gin.Context, userID string, latitude, longitude float64) {
+	var req struct {
+		Language string `json:"language"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request",
+		})
+		return
+	}
+
+	h.generateOutfitForUser(c, userID, generateOutfitRequest{
+		Latitude:  latitude,
+		Longitude: longitude,
+		Language:  req.Language,
+	})
+}
+
+func (h *Handler) generateOutfitForUser(c *gin.Context, userID string, req generateOutfitRequest) {
 	if req.Language != "en" && req.Language != "fi" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": "language must be en or fi",

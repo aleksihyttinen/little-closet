@@ -7,6 +7,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// The demo is public, so its location is fixed (Tampere) to keep clients from
+// forcing new paid model calls by changing coordinates.
+const (
+	demoLatitude  = 61.5
+	demoLongitude = 23.8
+)
+
 type Handler struct {
 	userID          string
 	clothingHandler *clothing.Handler
@@ -38,5 +45,5 @@ func (h *Handler) ListSizes(c *gin.Context) {
 }
 
 func (h *Handler) GenerateOutfit(c *gin.Context) {
-	h.aiHandler.GenerateOutfitForUser(c, h.userID)
+	h.aiHandler.GenerateOutfitAtLocation(c, h.userID, demoLatitude, demoLongitude)
 }
