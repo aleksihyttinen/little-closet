@@ -12,7 +12,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Handler struct {
@@ -83,8 +82,8 @@ func (h *Handler) generateOutfitForUser(c *gin.Context, userID string, req gener
 
 	ctx := c.Request.Context()
 
-	// Get the timestamp of the latest wardrobe change.
-	wardrobeUpdatedAt, err := h.service.GetWardrobeUpdatedAt(ctx, userID)
+	// Hash the wardrobe contents so any change misses the cache.
+	wardrobeHash, err := h.service.GetWardrobeHash(ctx, userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": "failed to get wardrobe state",
@@ -96,14 +95,11 @@ func (h *Handler) generateOutfitForUser(c *gin.Context, userID string, req gener
 	cached, err := h.service.GetCachedOutfit(
 		ctx,
 		db.GetCachedOutfitParams{
-			UserID:    userID,
-			Latitude:  latitude,
-			Longitude: longitude,
-			Language:  req.Language,
-			WardrobeUpdatedAt: pgtype.Timestamptz{
-				Time:  wardrobeUpdatedAt,
-				Valid: true,
-			},
+			UserID:       userID,
+			Latitude:     latitude,
+			Longitude:    longitude,
+			Language:     req.Language,
+			WardrobeHash: wardrobeHash,
 		},
 	)
 
@@ -145,16 +141,13 @@ func (h *Handler) generateOutfitForUser(c *gin.Context, userID string, req gener
 	_, err = h.service.UpsertCachedOutfit(
 		ctx,
 		db.UpsertCachedOutfitParams{
-			UserID:    userID,
-			Latitude:  latitude,
-			Longitude: longitude,
-			Language:  req.Language,
-			WardrobeUpdatedAt: pgtype.Timestamptz{
-				Time:  wardrobeUpdatedAt,
-				Valid: true,
-			},
-			Outfit:  result.Outfit,
-			Weather: result.Weather,
+			UserID:       userID,
+			Latitude:     latitude,
+			Longitude:    longitude,
+			Language:     req.Language,
+			WardrobeHash: wardrobeHash,
+			Outfit:       result.Outfit,
+			Weather:      result.Weather,
 		},
 	)
 	if err != nil {
