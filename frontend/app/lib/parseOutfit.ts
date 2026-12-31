@@ -6,7 +6,8 @@ export type ParsedOutfit = {
 
 /**
  * Splits the model's "1) What to wear: … 2) Why: … 3) Weather tip: …" text into
- * parts. Returns null when the text has another shape, so it can be shown as is.
+ * parts. The format is set by the prompt in neon/functions/generate-outfit.
+ * Returns null when the text has another shape, so it can be shown as is.
  */
 export function parseOutfit(text: string): ParsedOutfit | null {
   const match = text.trim().match(
@@ -15,11 +16,14 @@ export function parseOutfit(text: string): ParsedOutfit | null {
   if (!match) return null;
   const [clothes, reason, tip] = match.slice(1).map((part) => part.trim());
 
-  // Names contain commas ("Hat, green (size 80)"), so only split after a size.
-  const parts = clothes
-    .replace(/\)\s*(?:,\s*(?:(?:ja|sekä|and)\s+)?|(?:ja|sekä|and)\s+)/gi, ")\n")
+  // One item per line. Older suggestions have them all on one line: names contain
+  // commas ("Hat, green (size 80)"), so those can only be split after a size.
+  const lines = clothes.includes("\n")
+    ? clothes
+    : clothes.replace(/\)\s*(?:,\s*(?:(?:ja|sekä|and)\s+)?|(?:ja|sekä|and)\s+)/gi, ")\n");
+  const parts = lines
     .split("\n")
-    .map((part) => part.trim().replace(/\.$/, ""))
+    .map((part) => part.trim().replace(/^[-•]\s*/, "").replace(/[.,]$/, ""))
     .filter(Boolean);
 
   return {

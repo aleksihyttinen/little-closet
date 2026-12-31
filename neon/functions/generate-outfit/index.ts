@@ -136,15 +136,18 @@ Rules:
 - Sound like a helpful parent-to-parent recommendation.
 - Write ONLY in ${language === 'fi' ? 'Finnish' : 'English'}. Never mix or repeat languages.
 - Use plain text only. No Markdown, bullets, emojis, or HTML.
+- Put each clothing item on its own line, together with its size if it has a meaningful one.
 - Return exactly these 3 sections and nothing else:
 
 ${language === 'fi'
-        ? `1) Pue päälle: [clothing items]
+        ? `1) Pue päälle:
+[one clothing item per line]
 
 2) Miksi: [concise explanation]
 
 3) Säävinkki: [practical weather tip]`
-        : `1) What to wear: [clothing items]
+        : `1) What to wear:
+[one clothing item per line]
 
 2) Why: [concise explanation]
 
