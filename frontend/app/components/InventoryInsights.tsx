@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { generateOutfit, type ApiMode } from "../api";
+import { parseOutfit } from "../lib/parseOutfit";
 import type { Language, Messages } from "../messages";
 import type { ClothingItem, OutfitWeather, SizeOption } from "../types";
 
@@ -120,6 +121,35 @@ function useChartAnimation() {
     subscribeToDesktop,
     () => window.matchMedia(desktopQuery).matches,
     () => false,
+  );
+}
+
+function OutfitText({ outfit, t }: { outfit: string; t: Messages }) {
+  const parsed = parseOutfit(outfit);
+  if (!parsed) {
+    return <p className="mt-4 whitespace-pre-line text-sm leading-6 text-[#34433b]">{outfit}</p>;
+  }
+
+  return (
+    <div className="mt-5 text-sm leading-6 text-[#34433b]">
+      <ul aria-label={t.weatherOutfitTitle} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {parsed.clothes.map(({ name, size }, index) => (
+          <li
+            key={index}
+            className="flex items-center justify-between gap-3 rounded-md border border-[#d6dbd3] bg-[#fbfcf9] px-3 py-2.5"
+          >
+            <span className="font-semibold text-[#293730]">{name}</span>
+            {size ? (
+              <span className="shrink-0 rounded-full bg-[#e7efe7] px-2.5 py-0.5 text-xs font-semibold text-[#315c4c]">
+                {size}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-5 max-w-3xl">{parsed.reason}</p>
+      <p className="mt-4 max-w-3xl border-l-2 border-[#d7a45b] pl-3 text-[#59675e]">{parsed.tip}</p>
+    </div>
   );
 }
 
@@ -281,9 +311,7 @@ export default function InventoryInsights({
                 </div>
               </div>
             </div>
-            <p className="mt-4 whitespace-pre-line text-sm leading-6 text-[#34433b]">
-              {suggestion.outfit}
-            </p>
+            <OutfitText outfit={suggestion.outfit} t={t} />
           </div>
         ) : null}
       </div>
