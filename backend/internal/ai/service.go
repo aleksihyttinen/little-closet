@@ -10,7 +10,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
-	"time"
 )
 
 type Service struct {
@@ -83,20 +82,11 @@ func (s *Service) UpsertCachedOutfit(
 	return item, nil
 }
 
-func (s *Service) GetWardrobeUpdatedAt(
+func (s *Service) GetWardrobeHash(
 	ctx context.Context,
 	userID string,
-) (time.Time, error) {
-	ts, err := s.queries.GetWardrobeUpdatedAt(ctx, userID)
-	if err != nil {
-		return time.Time{}, err
-	}
-
-	if !ts.Valid {
-		return time.Time{}, nil
-	}
-
-	return ts.Time, nil
+) (string, error) {
+	return s.queries.GetWardrobeHash(ctx, userID)
 }
 
 func (s *Service) GenerateOutfit(

@@ -12,7 +12,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Handler struct {
@@ -35,14 +34,6 @@ type analyzeImageRequest struct {
 }
 
 func (h *Handler) GenerateOutfit(c *gin.Context) {
-	h.generateOutfitForUser(c, auth.CurrentClosetOwnerID(c))
-}
-
-func (h *Handler) GenerateOutfitForUser(c *gin.Context, userID string) {
-	h.generateOutfitForUser(c, userID)
-}
-
-func (h *Handler) generateOutfitForUser(c *gin.Context, userID string) {
 	var req generateOutfitRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -52,6 +43,31 @@ func (h *Handler) generateOutfitForUser(c *gin.Context, userID string) {
 		return
 	}
 
+	h.generateOutfitForUser(c, auth.CurrentClosetOwnerID(c), req)
+}
+
+// GenerateOutfitAtLocation uses the given location and only reads the language
+// from the request, so clients can't vary the cache key with coordinates.
+func (h *Handler) GenerateOutfitAtLocation(c *gin.Context, userID string, latitude, longitude float64) {
+	var req struct {
+		Language string `json:"language"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request",
+		})
+		return
+	}
+
+	h.generateOutfitForUser(c, userID, generateOutfitRequest{
+		Latitude:  latitude,
+		Longitude: longitude,
+		Language:  req.Language,
+	})
+}
+
+func (h *Handler) generateOutfitForUser(c *gin.Context, userID string, req generateOutfitRequest) {
 	if req.Language != "en" && req.Language != "fi" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": "language must be en or fi",
@@ -66,8 +82,8 @@ func (h *Handler) generateOutfitForUser(c *gin.Context, userID string) {
 
 	ctx := c.Request.Context()
 
-	// Get the timestamp of the latest wardrobe change.
-	wardrobeUpdatedAt, err := h.service.GetWardrobeUpdatedAt(ctx, userID)
+	// Hash the wardrobe contents so any change misses the cache.
+	wardrobeHash, err := h.service.GetWardrobeHash(ctx, userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": "failed to get wardrobe state",
@@ -79,14 +95,11 @@ func (h *Handler) generateOutfitForUser(c *gin.Context, userID string) {
 	cached, err := h.service.GetCachedOutfit(
 		ctx,
 		db.GetCachedOutfitParams{
-			UserID:    userID,
-			Latitude:  latitude,
-			Longitude: longitude,
-			Language:  req.Language,
-			WardrobeUpdatedAt: pgtype.Timestamptz{
-				Time:  wardrobeUpdatedAt,
-				Valid: true,
-			},
+			UserID:       userID,
+			Latitude:     latitude,
+			Longitude:    longitude,
+			Language:     req.Language,
+			WardrobeHash: wardrobeHash,
 		},
 	)
 
@@ -128,16 +141,13 @@ func (h *Handler) generateOutfitForUser(c *gin.Context, userID string) {
 	_, err = h.service.UpsertCachedOutfit(
 		ctx,
 		db.UpsertCachedOutfitParams{
-			UserID:    userID,
-			Latitude:  latitude,
-			Longitude: longitude,
-			Language:  req.Language,
-			WardrobeUpdatedAt: pgtype.Timestamptz{
-				Time:  wardrobeUpdatedAt,
-				Valid: true,
-			},
-			Outfit:  result.Outfit,
-			Weather: result.Weather,
+			UserID:       userID,
+			Latitude:     latitude,
+			Longitude:    longitude,
+			Language:     req.Language,
+			WardrobeHash: wardrobeHash,
+			Outfit:       result.Outfit,
+			Weather:      result.Weather,
 		},
 	)
 	if err != nil {

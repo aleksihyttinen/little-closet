@@ -16,30 +16,30 @@ SELECT
     outfit,
     weather,
     created_at,
-    wardrobe_updated_at
+    wardrobe_hash
 FROM outfit_generation_cache
 WHERE user_id = $5
   AND latitude = $1
   AND longitude = $2
   AND language = $3
-  AND wardrobe_updated_at = $4
+  AND wardrobe_hash = $4
   AND created_at > NOW() - INTERVAL '1 hour'
 LIMIT 1
 `
 
 type GetCachedOutfitParams struct {
-	Latitude          float64
-	Longitude         float64
-	Language          string
-	WardrobeUpdatedAt pgtype.Timestamptz
-	UserID            string
+	Latitude     float64
+	Longitude    float64
+	Language     string
+	WardrobeHash string
+	UserID       string
 }
 
 type GetCachedOutfitRow struct {
-	Outfit            string
-	Weather           []byte
-	CreatedAt         pgtype.Timestamptz
-	WardrobeUpdatedAt pgtype.Timestamptz
+	Outfit       string
+	Weather      []byte
+	CreatedAt    pgtype.Timestamptz
+	WardrobeHash string
 }
 
 func (q *Queries) GetCachedOutfit(ctx context.Context, arg GetCachedOutfitParams) (GetCachedOutfitRow, error) {
@@ -47,7 +47,7 @@ func (q *Queries) GetCachedOutfit(ctx context.Context, arg GetCachedOutfitParams
 		arg.Latitude,
 		arg.Longitude,
 		arg.Language,
-		arg.WardrobeUpdatedAt,
+		arg.WardrobeHash,
 		arg.UserID,
 	)
 	var i GetCachedOutfitRow
@@ -55,22 +55,32 @@ func (q *Queries) GetCachedOutfit(ctx context.Context, arg GetCachedOutfitParams
 		&i.Outfit,
 		&i.Weather,
 		&i.CreatedAt,
-		&i.WardrobeUpdatedAt,
+		&i.WardrobeHash,
 	)
 	return i, err
 }
 
-const getWardrobeUpdatedAt = `-- name: GetWardrobeUpdatedAt :one
-SELECT MAX(updated_at)::timestamptz AS wardrobe_updated_at
-FROM clothing_items
-WHERE user_id = $1
+const getWardrobeHash = `-- name: GetWardrobeHash :one
+SELECT encode(sha256(convert_to(
+    COALESCE(
+        jsonb_agg(jsonb_build_array(ci.id, ci.name, c.name, s.name) ORDER BY ci.id),
+        '[]'::jsonb
+    )::text,
+    'UTF8'
+)), 'hex')::text AS wardrobe_hash
+FROM clothing_items ci
+JOIN categories c ON c.id = ci.category_id
+JOIN sizes s ON s.id = ci.size_id
+WHERE ci.user_id = $1
 `
 
-func (q *Queries) GetWardrobeUpdatedAt(ctx context.Context, userID string) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, getWardrobeUpdatedAt, userID)
-	var wardrobe_updated_at pgtype.Timestamptz
-	err := row.Scan(&wardrobe_updated_at)
-	return wardrobe_updated_at, err
+// Covers everything the outfit prompt uses. JSON keeps field boundaries
+// unambiguous, and an empty wardrobe hashes as [].
+func (q *Queries) GetWardrobeHash(ctx context.Context, userID string) (string, error) {
+	row := q.db.QueryRow(ctx, getWardrobeHash, userID)
+	var wardrobe_hash string
+	err := row.Scan(&wardrobe_hash)
+	return wardrobe_hash, err
 }
 
 const upsertCachedOutfit = `-- name: UpsertCachedOutfit :one
@@ -79,14 +89,14 @@ INSERT INTO outfit_generation_cache (
     latitude,
     longitude,
     language,
-    wardrobe_updated_at,
+    wardrobe_hash,
     outfit,
     weather
 )
 VALUES ($7, $1, $2, $3, $4, $5, $6)
 ON CONFLICT (user_id, latitude, longitude, language)
 DO UPDATE SET
-    wardrobe_updated_at = EXCLUDED.wardrobe_updated_at,
+    wardrobe_hash = EXCLUDED.wardrobe_hash,
     outfit = EXCLUDED.outfit,
     weather = EXCLUDED.weather,
     created_at = NOW()
@@ -96,20 +106,20 @@ RETURNING
     latitude,
     longitude,
     language,
-    wardrobe_updated_at,
     outfit,
     weather,
-    created_at
+    created_at,
+    wardrobe_hash
 `
 
 type UpsertCachedOutfitParams struct {
-	Latitude          float64
-	Longitude         float64
-	Language          string
-	WardrobeUpdatedAt pgtype.Timestamptz
-	Outfit            string
-	Weather           []byte
-	UserID            string
+	Latitude     float64
+	Longitude    float64
+	Language     string
+	WardrobeHash string
+	Outfit       string
+	Weather      []byte
+	UserID       string
 }
 
 func (q *Queries) UpsertCachedOutfit(ctx context.Context, arg UpsertCachedOutfitParams) (OutfitGenerationCache, error) {
@@ -117,7 +127,7 @@ func (q *Queries) UpsertCachedOutfit(ctx context.Context, arg UpsertCachedOutfit
 		arg.Latitude,
 		arg.Longitude,
 		arg.Language,
-		arg.WardrobeUpdatedAt,
+		arg.WardrobeHash,
 		arg.Outfit,
 		arg.Weather,
 		arg.UserID,
@@ -129,10 +139,10 @@ func (q *Queries) UpsertCachedOutfit(ctx context.Context, arg UpsertCachedOutfit
 		&i.Latitude,
 		&i.Longitude,
 		&i.Language,
-		&i.WardrobeUpdatedAt,
 		&i.Outfit,
 		&i.Weather,
 		&i.CreatedAt,
+		&i.WardrobeHash,
 	)
 	return i, err
 }

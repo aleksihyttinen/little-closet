@@ -230,14 +230,13 @@ function isOutfitWeather(value: unknown): value is OutfitWeather {
 }
 
 export async function generateOutfit(
-  latitude: number,
-  longitude: number,
+  location: { latitude: number; longitude: number } | null,
   language: "en" | "fi",
   mode: ApiMode = "authenticated",
 ): Promise<{ outfit: string; weather: OutfitWeather }> {
   const data = await apiRequest("/ai/generate-outfit", {
     method: "POST",
-    body: JSON.stringify({ latitude, longitude, language }),
+    body: JSON.stringify({ ...location, language }),
   }, mode);
 
   let weather: unknown = data.weather;

@@ -164,18 +164,15 @@ export default function InventoryInsights({
     setOutfitError(null);
 
     try {
-      const location = coordinates.current ?? await (
-        locationRequest.current ??= getBrowserLocation()
-      );
-      coordinates.current = location;
-      locationRequest.current = null;
+      // The demo API uses a fixed location, so don't ask for the visitor's.
+      if (apiMode !== "demo") {
+        coordinates.current ??= await (
+          locationRequest.current ??= getBrowserLocation()
+        );
+        locationRequest.current = null;
+      }
 
-      const result = await generateOutfit(
-        location.latitude,
-        location.longitude,
-        language,
-        apiMode,
-      );
+      const result = await generateOutfit(coordinates.current, language, apiMode);
       setSuggestion({ ...result, language });
       setSuggestionOpen(true);
     } catch (error) {

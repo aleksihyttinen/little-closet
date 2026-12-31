@@ -40,15 +40,15 @@ type ClothingItem struct {
 }
 
 type OutfitGenerationCache struct {
-	ID                pgtype.UUID
-	UserID            string
-	Latitude          float64
-	Longitude         float64
-	Language          string
-	WardrobeUpdatedAt pgtype.Timestamptz
-	Outfit            string
-	Weather           []byte
-	CreatedAt         pgtype.Timestamptz
+	ID           pgtype.UUID
+	UserID       string
+	Latitude     float64
+	Longitude    float64
+	Language     string
+	Outfit       string
+	Weather      []byte
+	CreatedAt    pgtype.Timestamptz
+	WardrobeHash string
 }
 
 type Size struct {

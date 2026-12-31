@@ -27,8 +27,15 @@ func main() {
 	}
 	defer db.Close()
 
-	queries := dbgenerated.New(db)
+	neonAuth, err := auth.NewNeonVerifier(ctx, cfg.NeonAuthURL)
+	if err != nil {
+		log.Fatal(err)
+	}
 
+	log.Fatal(newRouter(cfg, dbgenerated.New(db), neonAuth).Run(cfg.HTTPAddr))
+}
+
+func newRouter(cfg config.Config, queries *dbgenerated.Queries, neonAuth *auth.NeonVerifier) *gin.Engine {
 	router := gin.Default()
 
 	httpClient := &http.Client{
@@ -47,10 +54,6 @@ func main() {
 		MaxAge:           12 * time.Hour,
 	}))
 
-	neonAuth, err := auth.NewNeonVerifier(ctx, cfg.NeonAuthURL)
-	if err != nil {
-		log.Fatal(err)
-	}
 	clothingService := clothing.NewService(queries)
 	clothingHandler := clothing.NewHandler(clothingService)
 
@@ -103,5 +106,5 @@ func main() {
 			"status": "ok",
 		})
 	})
-	log.Fatal(router.Run(cfg.HTTPAddr))
+	return router
 }
